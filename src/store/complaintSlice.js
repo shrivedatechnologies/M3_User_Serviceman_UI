@@ -45,13 +45,14 @@ const complaintSlice = createSlice({
 
     reducers: {
         // Add a new complaint
+
         addComplaint: (state, action) => {
             const complaint = {
                 id: nanoid(),
-                complaintId: generateComplaintId(),
                 ...action.payload,
                 status: "Pending",
                 supportCount: 0,
+                timeline: createInitialTimeline(),
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
             };
@@ -61,6 +62,33 @@ const complaintSlice = createSlice({
 
             saveComplaints(state.complaints);
         },
+
+
+        updateComplaintStatus: (state, action) => {
+            const { id, status, message } = action.payload;
+
+            const complaint = state.complaints.find(
+                (item) => item.id === id
+            );
+
+            if (!complaint) return;
+
+            complaint.status = status;
+            complaint.updatedAt = new Date().toISOString();
+
+            if (!Array.isArray(complaint.timeline)) {
+                complaint.timeline = [];
+            }
+
+            complaint.timeline.push({
+                status,
+                message: message || `Complaint status updated to ${status}.`,
+                date: new Date().toISOString(),
+            });
+
+            saveComplaints(state.complaints);
+        },
+
 
         // Support an existing complaint
         supportComplaint: (state, action) => {
@@ -93,6 +121,7 @@ export const {
     supportComplaint,
     clearComplaintMessage,
     clearComplaints,
+    updateComplaintStatus,
 } = complaintSlice.actions;
 
 export default complaintSlice.reducer;
