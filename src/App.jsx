@@ -9,6 +9,7 @@ import Track from "./pages/user/Track";
 
 import ProtectedRoute from "./components/layout/ProtectedRoutes";
 import UserLayout from "./components/layout/UserLayout";
+import Notifications from "./pages/user/Notifications";
 
 function AppRoutes() {
   const isAuthenticated = useSelector(
@@ -35,6 +36,7 @@ function AppRoutes() {
             <Route path="/dashboard" element={<Home />} />
             <Route path="/report" element={<Report />} />
             <Route path="/track" element={<Track />} />
+            <Route path="/notifications" element={<Notifications />} />
           </Route>
         </Route>
 

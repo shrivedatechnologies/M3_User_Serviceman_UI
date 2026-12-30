@@ -1,6 +1,8 @@
 
 import { X, MapPin, CalendarDays, Clock3, FileText } from "lucide-react";
 import { getStatusStyle, getTimeline } from "../../../utils/statusUtils";
+import ResolutionPanel from "./ResolutionPanel";
+import DevResolutionSimulator from "./DevResolutionSimulator";
 
 function ComplaintDetails({ complaint, onClose }) {
     if (!complaint) return null;
@@ -157,6 +159,8 @@ function ComplaintDetails({ complaint, onClose }) {
                                     </div>
                                 </div>
                             ))}
+                            <ResolutionPanel complaint={complaint} />
+                            <DevResolutionSimulator complaint={complaint} />
                         </div>
                     </div>
                 </div>

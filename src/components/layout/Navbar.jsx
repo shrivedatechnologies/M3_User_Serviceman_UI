@@ -1,9 +1,16 @@
 
 import { useSelector } from "react-redux";
 import { Menu, Bell, ChevronDown, UserCircle } from "lucide-react";
+import { Link } from "react-router-dom";
 
 function Navbar({ setIsOpen }) {
     const user = useSelector((state) => state.auth.user);
+
+    const unreadCount = useSelector((state) =>
+        state.complaints.notifications.filter(
+            (notification) => !notification.isRead
+        ).length
+    );
 
     return (
         <header className="h-20 bg-white border-b border-gray-100 flex items-center justify-between px-5 sm:px-8 sticky top-0 z-30">
@@ -25,14 +32,19 @@ function Navbar({ setIsOpen }) {
             </div>
 
             <div className="flex items-center gap-4 sm:gap-6">
-                <button
-                    className="relative p-2 text-gray-500 hover:text-blue-600"
-                    aria-label="Notifications"
-                    title="Notifications preview"
+                <Link
+                    to="/notifications"
+                    aria-label="Open notifications"
+                    className="relative rounded-xl p-2.5 text-slate-600 transition hover:bg-slate-100"
                 >
                     <Bell size={21} />
-                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 border-2 border-white" />
-                </button>
+
+                    {unreadCount > 0 && (
+                        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                            {unreadCount > 99 ? "99+" : unreadCount}
+                        </span>
+                    )}
+                </Link>
 
                 <div className="h-9 w-px bg-gray-200" />
 
