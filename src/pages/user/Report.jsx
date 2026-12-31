@@ -16,6 +16,7 @@ import {
 import ImageUploader from "../../components/layout/complaints/ImageUploader";
 import LocationPicker from "../../components/layout/complaints/LocationPicker";
 import AISuggestion from "../../components/layout/complaints/AISuggestion";
+import LocationMap from "../../components/layout/complaints/LocationMap";
 
 import {
     complaintCategories,
@@ -51,6 +52,9 @@ function Report() {
     const [submittedId, setSubmittedId] = useState("");
     const [supportedIds, setSupportedIds] = useState([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isDetectingLocation, setIsDetectingLocation] = useState(false);
+    const [locationMessage, setLocationMessage] = useState("");
+
 
     // Prevent rapid repeated submissions.
     const submitLock = useRef(false);
@@ -230,7 +234,7 @@ function Report() {
             setFormData(initialFormData);
             setSuggestion(null);
             setImageError("");
-            
+
             setFieldErrors({});
             setSupportedIds([]);
         } catch (error) {
@@ -243,6 +247,77 @@ function Report() {
             submitLock.current = false;
             setIsSubmitting(false);
         }
+    };
+
+    const detectUserLocation = () => {
+        if (!navigator.geolocation) {
+            setLocationMessage(
+                "Geolocation is not supported by your browser."
+            );
+            return;
+        }
+
+        setIsDetectingLocation(true);
+        setLocationMessage("Detecting your location...");
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const { latitude, longitude } = position.coords;
+
+                setFormData((previous) => ({
+                    ...previous,
+                    location: {
+                        ...previous.location,
+                        latitude,
+                        longitude,
+                    },
+                }));
+
+                setIsDetectingLocation(false);
+
+                setLocationMessage(
+                    "Location detected successfully!"
+                );
+
+                console.log("Latitude:", latitude);
+                console.log("Longitude:", longitude);
+            },
+
+            (error) => {
+                setIsDetectingLocation(false);
+
+                switch (error.code) {
+                    case error.PERMISSION_DENIED:
+                        setLocationMessage(
+                            "Location permission denied. Please allow location access."
+                        );
+                        break;
+
+                    case error.POSITION_UNAVAILABLE:
+                        setLocationMessage(
+                            "Your location is currently unavailable."
+                        );
+                        break;
+
+                    case error.TIMEOUT:
+                        setLocationMessage(
+                            "Location request timed out. Please try again."
+                        );
+                        break;
+
+                    default:
+                        setLocationMessage(
+                            "Unable to detect your location."
+                        );
+                }
+            },
+
+            {
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 0,
+            }
+        );
     };
 
     return (
@@ -440,37 +515,55 @@ function Report() {
                 </fieldset>
 
                 {/* Image upload */}
+
                 <fieldset className="min-w-0">
                     <legend className="mb-3 text-sm font-semibold text-slate-700">
-                        Upload Complaint Photo *
+                        Upload Photo & Detect Location *
                     </legend>
 
-                    <div className="min-w-0">
-                        <ImageUploader
-                            value={formData.image}
-                            onChange={(image) => {
-                                updateField("image", image);
-                                setImageError("");
-                            }}
-                            onError={(error) => {
-                                setImageError(error);
-                                setFieldErrors((previous) => ({
-                                    ...previous,
-                                    image: error,
-                                }));
-                            }}
-                        />
-                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
-                    {fieldErrors.image && (
-                        <p
-                            role="alert"
-                            className="mt-2 text-sm text-red-600"
-                        >
-                            {fieldErrors.image}
-                        </p>
-                    )}
+                        {/* Photo uploader */}
+                        <div>
+                            <ImageUploader
+                                value={formData.image}
+                                onChange={(image) => {
+                                    updateField("image", image);
+                                    setImageError("");
+
+                                    if (image) {
+                                        detectUserLocation();
+                                    }
+                                }}
+                                onError={(error) => {
+                                    setImageError(error);
+                                }}
+                            />
+                        </div>
+
+                        {/* Actual map */}
+                        <div className="min-w-0">
+                            <LocationMap
+                                latitude={formData.location.latitude}
+                                longitude={formData.location.longitude}
+                            />
+
+                            {isDetectingLocation && (
+                                <p className="mt-2 text-sm text-blue-600">
+                                    Detecting your location...
+                                </p>
+                            )}
+
+                            {locationMessage && (
+                                <p className="mt-2 text-sm text-slate-600">
+                                    {locationMessage}
+                                </p>
+                            )}
+                        </div>
+
+                    </div>
                 </fieldset>
+
                 <p className="mt-2 text-xs text-slate-500">
                     A complaint photo is required. Upload a clear JPG, JPEG, or PNG image.
                 </p>
