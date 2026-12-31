@@ -1,12 +1,12 @@
 
 import { NavLink, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import { Bell } from "lucide-react";
 import {
     ShieldCheck,
     LayoutDashboard,
     FilePlus2,
     ClipboardList,
+    Bell,
     LogOut,
     X,
 } from "lucide-react";
@@ -28,6 +28,11 @@ const navigation = [
         path: "/track",
         icon: ClipboardList,
     },
+    {
+        name: "Notifications",
+        path: "/notifications",
+        icon: Bell,
+    },
 ];
 
 function Sidebar({ isOpen, setIsOpen }) {
@@ -35,50 +40,75 @@ function Sidebar({ isOpen, setIsOpen }) {
     const navigate = useNavigate();
 
     const handleLogout = () => {
+        setIsOpen(false);
         dispatch(logout());
         navigate("/login", { replace: true });
     };
 
+    const handleNavigation = () => {
+        setIsOpen(false);
+    };
+
     return (
         <>
+            {/* Mobile overlay */}
             {isOpen && (
-                <div
-                    className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+                <button
+                    type="button"
+                    aria-label="Close navigation menu"
+                    className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
                     onClick={() => setIsOpen(false)}
                 />
             )}
 
+            {/* Sidebar */}
             <aside
-                className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-[#0b1437] text-white flex flex-col transition-transform duration-300 ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-                    }`}
+                id="citizen-sidebar"
+                aria-label="Citizen navigation"
+                className={`
+                    fixed left-0 top-0 z-50
+                    flex h-dvh w-[min(18rem,85vw)] flex-col
+                    overflow-y-auto bg-[#0b1437] text-white
+                    transition-transform duration-300 ease-in-out
+                    lg:sticky lg:top-0 lg:h-screen lg:w-72
+                    lg:shrink-0 lg:translate-x-0
+                    ${isOpen ? "translate-x-0" : "-translate-x-full"}
+                `}
             >
-                <div className="h-20 px-6 flex items-center justify-between border-b border-white/10">
+                {/* Brand */}
+                <div className="flex h-20 shrink-0 items-center justify-between border-b border-white/10 px-6">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600">
                             <ShieldCheck size={25} />
                         </div>
+
                         <div>
                             <h1 className="text-xl font-bold">FixProof</h1>
-                            <p className="text-xs text-blue-300">Citizen Portal</p>
+                            <p className="text-xs text-blue-300">
+                                Citizen Portal
+                            </p>
                         </div>
                     </div>
 
                     <button
+                        type="button"
                         onClick={() => setIsOpen(false)}
-                        className="lg:hidden text-blue-200"
+                        className="rounded-lg p-2 text-blue-200 transition hover:bg-white/10 lg:hidden"
                         aria-label="Close navigation"
                     >
                         <X size={22} />
                     </button>
                 </div>
 
-                <div className="px-5 pt-8 pb-3">
-                    <p className="text-xs uppercase tracking-widest text-blue-300 font-semibold">
+                {/* Navigation heading */}
+                <div className="px-5 pb-3 pt-8">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-blue-300">
                         Main Menu
                     </p>
                 </div>
 
-                <nav className="px-4 space-y-2 flex-1">
+                {/* Navigation links */}
+                <nav className="flex-1 space-y-2 px-4 pb-6">
                     {navigation.map((item) => {
                         const Icon = item.icon;
 
@@ -86,35 +116,46 @@ function Sidebar({ isOpen, setIsOpen }) {
                             <NavLink
                                 key={item.path}
                                 to={item.path}
-                                onClick={() => setIsOpen(false)}
+                                onClick={handleNavigation}
                                 className={({ isActive }) =>
-                                    `flex items-center gap-3 px-4 py-3 rounded-xl transition ${isActive
+                                    `flex min-h-11 items-center gap-3 rounded-xl px-4 py-3 transition ${isActive
                                         ? "bg-blue-600 text-white shadow-lg shadow-blue-900/30"
                                         : "text-blue-100 hover:bg-white/10"
                                     }`
                                 }
                             >
                                 <Icon size={20} />
-                                <span className="font-medium text-sm">{item.name}</span>
+
+                                <span className="text-sm font-medium">
+                                    {item.name}
+                                </span>
                             </NavLink>
                         );
                     })}
                 </nav>
 
-                <div className="p-4 border-t border-white/10">
-                    <div className="bg-white/5 rounded-xl p-4 mb-3">
-                        <p className="text-sm font-semibold">Need assistance?</p>
-                        <p className="text-xs text-blue-200 mt-1">
+                {/* Assistance and logout */}
+                <div className="shrink-0 border-t border-white/10 p-4">
+                    <div className="mb-3 rounded-xl bg-white/5 p-4">
+                        <p className="text-sm font-semibold">
+                            Need assistance?
+                        </p>
+
+                        <p className="mt-1 text-xs text-blue-200">
                             Your community matters.
                         </p>
                     </div>
 
                     <button
+                        type="button"
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-3 px-4 py-3 text-red-300 hover:bg-red-500/10 rounded-xl transition"
+                        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-red-300 transition hover:bg-red-500/10"
                     >
                         <LogOut size={19} />
-                        <span className="text-sm font-medium">Logout</span>
+
+                        <span className="text-sm font-medium">
+                            Logout
+                        </span>
                     </button>
                 </div>
             </aside>

@@ -8,15 +8,28 @@ function UserLayout() {
     const [isOpen, setIsOpen] = useState(false);
 
     return (
-        <div className="min-h-screen bg-[#f4f6fc] lg:flex">
-            <Sidebar isOpen={isOpen} setIsOpen={setIsOpen} />
+        <div className="flex min-h-screen bg-[#f4f6fc]">
 
-            <div className="min-w-0 flex-1">
+            {/* Sidebar */}
+            <Sidebar
+                isOpen={isOpen}
+                setIsOpen={setIsOpen}
+            />
+
+            {/* Main application */}
+            <div className="flex min-w-0 flex-1 flex-col">
+
+                {/* Navbar */}
                 <Navbar setIsOpen={setIsOpen} />
 
-                <main className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
+                {/* Page content */}
+                <main
+                    id="main-content"
+                    className="mx-auto w-full max-w-[1600px] flex-1 p-3 sm:p-5 lg:p-8"
+                >
                     <Outlet />
                 </main>
+
             </div>
         </div>
     );

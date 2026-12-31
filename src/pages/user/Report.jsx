@@ -1,10 +1,9 @@
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
     AlertCircle,
     CheckCircle2,
-    FileText,
     Send,
     Users,
 } from "lucide-react";
@@ -18,12 +17,23 @@ import ImageUploader from "../../components/layout/complaints/ImageUploader";
 import LocationPicker from "../../components/layout/complaints/LocationPicker";
 import AISuggestion from "../../components/layout/complaints/AISuggestion";
 
-import { complaintCategories, generateAISuggestion } from "../../utils/complaintUtils";
+import {
+    complaintCategories,
+    generateAISuggestion,
+} from "../../utils/complaintUtils";
 
 const initialLocation = {
     address: "",
     latitude: null,
     longitude: null,
+};
+
+const initialFormData = {
+    category: "",
+    description: "",
+    severity: "Medium",
+    image: "",
+    location: initialLocation,
 };
 
 function Report() {
@@ -33,22 +43,23 @@ function Report() {
         (state) => state.complaints.complaints
     );
 
-    const [formData, setFormData] = useState({
-        category: "",
-        description: "",
-        severity: "Medium",
-        image: "",
-        location: initialLocation,
-    });
-
+    const [formData, setFormData] = useState(initialFormData);
     const [suggestion, setSuggestion] = useState(null);
     const [imageError, setImageError] = useState("");
     const [formError, setFormError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
     const [submittedId, setSubmittedId] = useState("");
-
     const [supportedIds, setSupportedIds] = useState([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Find existing complaints in the same category
+    // Prevent rapid repeated submissions.
+    const submitLock = useRef(false);
+
+    // References for focusing invalid fields.
+    const categoryRef = useRef(null);
+    const descriptionRef = useRef(null);
+
+    // Find existing complaints in the same category.
     const similarComplaints = useMemo(() => {
         if (!formData.category) return [];
 
@@ -58,6 +69,7 @@ function Report() {
         );
     }, [complaints, formData.category]);
 
+    // Update form fields.
     const updateField = (field, value) => {
         setFormData((previous) => ({
             ...previous,
@@ -66,9 +78,14 @@ function Report() {
 
         setSuggestion(null);
         setFormError("");
+
+        setFieldErrors((previous) => ({
+            ...previous,
+            [field]: "",
+        }));
     };
 
-    // Generate mock AI suggestions
+    // Generate mock AI suggestions.
     const handleGenerateSuggestion = () => {
         if (!formData.category || !formData.description.trim()) {
             setFormError(
@@ -87,7 +104,7 @@ function Report() {
         setFormError("");
     };
 
-    // Apply suggestions to the form
+    // Apply suggestions to the form.
     const handleApplySuggestion = () => {
         if (!suggestion) return;
 
@@ -97,10 +114,16 @@ function Report() {
             severity: suggestion.suggestedSeverity,
         }));
 
+        setFieldErrors((previous) => ({
+            ...previous,
+            category: "",
+        }));
+
         setSuggestion(null);
+        setFormError("");
     };
 
-    // Support an existing complaint
+    // Support an existing complaint.
     const handleSupportComplaint = (complaintId) => {
         if (supportedIds.includes(complaintId)) return;
 
@@ -112,28 +135,65 @@ function Report() {
         ]);
     };
 
-    // Submit complaint
-    const handleSubmit = (event) => {
-        event.preventDefault();
-        setFormError("");
-        setSubmittedId("");
+    // Validate form fields.
+    const validateForm = () => {
+        const errors = {};
 
         if (!formData.category) {
-            setFormError("Please select a complaint category.");
-            return;
+            errors.category = "Please select a complaint category.";
         }
 
         if (formData.description.trim().length < 15) {
-            setFormError(
-                "Please enter at least 15 characters describing the problem."
-            );
-            return;
+            errors.description =
+                "Description must contain at least 15 characters.";
         }
 
         if (!formData.location.address.trim()) {
-            setFormError("Please enter the complaint location.");
+            errors.location = "Please enter the complaint location.";
+        }
+
+        if (imageError) {
+            errors.image = imageError;
+        }
+
+        if (!formData.image) {
+            errors.image = "Please upload a complaint photo.";
+        } else if (imageError) {
+            errors.image = imageError;
+        }
+
+        setFieldErrors(errors);
+
+        return errors;
+    };
+
+    // Submit complaint.
+    const handleSubmit = (event) => {
+        event.preventDefault();
+
+        if (submitLock.current) return;
+
+        setFormError("");
+        setSubmittedId("");
+
+        const errors = validateForm();
+
+        if (Object.keys(errors).length > 0) {
+            setFormError(
+                "Please correct the highlighted fields before submitting."
+            );
+
+            if (errors.category) {
+                categoryRef.current?.focus();
+            } else if (errors.description) {
+                descriptionRef.current?.focus();
+            }
+
             return;
         }
+
+        submitLock.current = true;
+        setIsSubmitting(true);
 
         const complaintId = `FP-${new Date().getFullYear()}-${Math.floor(
             100000 + Math.random() * 900000
@@ -167,17 +227,11 @@ function Report() {
             }
 
             setSubmittedId(complaintId);
-
-            setFormData({
-                category: "",
-                description: "",
-                severity: "Medium",
-                image: "",
-                location: initialLocation,
-            });
-
+            setFormData(initialFormData);
             setSuggestion(null);
             setImageError("");
+            
+            setFieldErrors({});
             setSupportedIds([]);
         } catch (error) {
             console.error("Complaint submission error:", error);
@@ -185,14 +239,18 @@ function Report() {
             setFormError(
                 "Unable to save your complaint. Browser storage may be full. Try removing the photo or using a smaller image."
             );
+        } finally {
+            submitLock.current = false;
+            setIsSubmitting(false);
         }
     };
 
     return (
-        <div className="mx-auto max-w-5xl space-y-6">
+        <div className="mx-auto w-full max-w-5xl space-y-5 sm:space-y-6">
+
             {/* Page heading */}
-            <div>
-                <p className="mb-2 text-sm font-semibold text-blue-600">
+            <div className="min-w-0">
+                <p className="mb-2 text-xs font-semibold tracking-wider text-blue-600 sm:text-sm">
                     CITIZEN SERVICES
                 </p>
 
@@ -200,21 +258,25 @@ function Report() {
                     Report a Complaint
                 </h1>
 
-                <p className="mt-2 text-sm text-slate-500">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
                     Help improve your community by reporting a local problem.
                 </p>
             </div>
 
             {/* Success message */}
             {submittedId && (
-                <div className="rounded-2xl border border-green-200 bg-green-50 p-5">
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="rounded-2xl border border-green-200 bg-green-50 p-4 sm:p-5"
+                >
                     <div className="flex items-start gap-3">
                         <CheckCircle2
                             size={24}
                             className="mt-0.5 shrink-0 text-green-600"
                         />
 
-                        <div>
+                        <div className="min-w-0">
                             <h2 className="font-bold text-green-800">
                                 Complaint submitted successfully!
                             </h2>
@@ -223,11 +285,11 @@ function Report() {
                                 Your demo complaint ID is:
                             </p>
 
-                            <p className="mt-2 font-bold text-green-900">
+                            <p className="mt-2 break-all font-bold text-green-900">
                                 {submittedId}
                             </p>
 
-                            <p className="mt-2 text-xs text-green-700">
+                            <p className="mt-2 text-xs leading-5 text-green-700">
                                 This is a frontend demo submission, not an official government complaint.
                             </p>
                         </div>
@@ -238,10 +300,13 @@ function Report() {
             {/* Main form */}
             <form
                 onSubmit={handleSubmit}
-                className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8"
+                noValidate
+                aria-label="Report a complaint form"
+                className="min-w-0 space-y-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8"
             >
+
                 {/* Category */}
-                <div>
+                <div className="min-w-0">
                     <label
                         htmlFor="category"
                         className="mb-2 block text-sm font-semibold text-slate-700"
@@ -250,12 +315,24 @@ function Report() {
                     </label>
 
                     <select
+                        ref={categoryRef}
                         id="category"
+                        name="category"
+                        required
                         value={formData.category}
+                        aria-invalid={Boolean(fieldErrors.category)}
+                        aria-describedby={
+                            fieldErrors.category
+                                ? "category-error"
+                                : undefined
+                        }
                         onChange={(event) =>
                             updateField("category", event.target.value)
                         }
-                        className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                        className={`min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-blue-100 ${fieldErrors.category
+                            ? "border-red-500 focus-visible:border-red-500"
+                            : "border-slate-300 focus-visible:border-blue-500"
+                            }`}
                     >
                         <option value="">Select a category</option>
 
@@ -265,10 +342,20 @@ function Report() {
                             </option>
                         ))}
                     </select>
+
+                    {fieldErrors.category && (
+                        <p
+                            id="category-error"
+                            role="alert"
+                            className="mt-2 text-xs font-medium text-red-600"
+                        >
+                            {fieldErrors.category}
+                        </p>
+                    )}
                 </div>
 
                 {/* Description */}
-                <div>
+                <div className="min-w-0">
                     <label
                         htmlFor="description"
                         className="mb-2 block text-sm font-semibold text-slate-700"
@@ -277,29 +364,58 @@ function Report() {
                     </label>
 
                     <textarea
+                        ref={descriptionRef}
                         id="description"
+                        name="description"
                         rows={5}
                         maxLength={1000}
+                        required
                         value={formData.description}
+                        aria-invalid={Boolean(fieldErrors.description)}
+                        aria-describedby={
+                            fieldErrors.description
+                                ? "description-error description-count"
+                                : "description-count"
+                        }
                         onChange={(event) =>
                             updateField("description", event.target.value)
                         }
                         placeholder="Describe the problem, its location and how it affects people..."
-                        className="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                        className={`min-h-32 w-full resize-y rounded-xl border px-4 py-3 text-sm leading-6 outline-none transition placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-blue-100 ${fieldErrors.description
+                            ? "border-red-500 focus-visible:border-red-500"
+                            : "border-slate-300 focus-visible:border-blue-500"
+                            }`}
                     />
 
-                    <p className="mt-1 text-right text-xs text-slate-400">
+                    {fieldErrors.description && (
+                        <p
+                            id="description-error"
+                            role="alert"
+                            className="mt-2 text-xs font-medium text-red-600"
+                        >
+                            {fieldErrors.description}
+                        </p>
+                    )}
+
+                    <p
+                        id="description-count"
+                        className="mt-1 text-right text-xs text-slate-400"
+                    >
                         {formData.description.length}/1000 characters
+                    </p>
+
+                    <p className="mt-1 text-xs text-slate-400">
+                        Enter at least 15 characters.
                     </p>
                 </div>
 
                 {/* Severity */}
-                <div>
-                    <label className="mb-3 block text-sm font-semibold text-slate-700">
+                <fieldset className="min-w-0">
+                    <legend className="mb-3 text-sm font-semibold text-slate-700">
                         Complaint Severity *
-                    </label>
+                    </legend>
 
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3">
                         {["Low", "Medium", "High"].map((severity) => {
                             const selected = formData.severity === severity;
 
@@ -307,8 +423,11 @@ function Report() {
                                 <button
                                     key={severity}
                                     type="button"
-                                    onClick={() => updateField("severity", severity)}
-                                    className={`rounded-xl border px-3 py-3 text-sm font-semibold transition ${selected
+                                    aria-pressed={selected}
+                                    onClick={() =>
+                                        updateField("severity", severity)
+                                    }
+                                    className={`min-h-11 rounded-xl border px-2 py-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:px-3 sm:text-sm ${selected
                                         ? "border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-100"
                                         : "border-slate-200 text-slate-600 hover:border-blue-300"
                                         }`}
@@ -318,45 +437,75 @@ function Report() {
                             );
                         })}
                     </div>
-                </div>
+                </fieldset>
 
                 {/* Image upload */}
-                <div>
-                    <label className="mb-3 block text-sm font-semibold text-slate-700">
-                        Upload Complaint Photo
-                    </label>
+                <fieldset className="min-w-0">
+                    <legend className="mb-3 text-sm font-semibold text-slate-700">
+                        Upload Complaint Photo *
+                    </legend>
 
-                    <ImageUploader
-                        value={formData.image}
-                        onChange={(image) => updateField("image", image)}
-                        onError={setImageError}
-                    />
+                    <div className="min-w-0">
+                        <ImageUploader
+                            value={formData.image}
+                            onChange={(image) => {
+                                updateField("image", image);
+                                setImageError("");
+                            }}
+                            onError={(error) => {
+                                setImageError(error);
+                                setFieldErrors((previous) => ({
+                                    ...previous,
+                                    image: error,
+                                }));
+                            }}
+                        />
+                    </div>
 
-                    {imageError && (
-                        <p className="mt-2 text-sm text-red-600">
-                            {imageError}
+                    {fieldErrors.image && (
+                        <p
+                            role="alert"
+                            className="mt-2 text-sm text-red-600"
+                        >
+                            {fieldErrors.image}
                         </p>
                     )}
-                </div>
+                </fieldset>
+                <p className="mt-2 text-xs text-slate-500">
+                    A complaint photo is required. Upload a clear JPG, JPEG, or PNG image.
+                </p>
 
                 {/* Location */}
-                <div>
-                    <label className="mb-3 block text-sm font-semibold text-slate-700">
+                <fieldset className="min-w-0">
+                    <legend className="mb-3 text-sm font-semibold text-slate-700">
                         Complaint Location *
-                    </label>
+                    </legend>
 
-                    <LocationPicker
-                        value={formData.location}
-                        onChange={(location) => updateField("location", location)}
-                    />
-                </div>
+                    <div className="min-w-0">
+                        <LocationPicker
+                            value={formData.location}
+                            onChange={(location) => {
+                                updateField("location", location);
+                            }}
+                        />
+                    </div>
+
+                    {fieldErrors.location && (
+                        <p
+                            role="alert"
+                            className="mt-2 text-sm text-red-600"
+                        >
+                            {fieldErrors.location}
+                        </p>
+                    )}
+                </fieldset>
 
                 {/* Mock AI suggestions */}
-                <div className="space-y-3">
+                <div className="min-w-0 space-y-3">
                     <button
                         type="button"
                         onClick={handleGenerateSuggestion}
-                        className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+                        className="flex min-h-11 w-full items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:w-fit"
                     >
                         ✨ Generate Smart Suggestions
                     </button>
@@ -369,17 +518,20 @@ function Report() {
 
                 {/* Similar complaints */}
                 {formData.category && (
-                    <div className="rounded-2xl border border-slate-200 p-5">
+                    <div className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
                         <div className="mb-4 flex items-center gap-2">
-                            <Users size={20} className="text-blue-600" />
+                            <Users
+                                size={20}
+                                className="shrink-0 text-blue-600"
+                            />
 
-                            <h3 className="font-bold text-slate-800">
+                            <h3 className="text-sm font-bold text-slate-800 sm:text-base">
                                 Similar Community Complaints
                             </h3>
                         </div>
 
                         {similarComplaints.length === 0 ? (
-                            <p className="text-sm text-slate-500">
+                            <p className="text-sm leading-6 text-slate-500">
                                 No existing complaints in this category yet.
                             </p>
                         ) : (
@@ -387,14 +539,14 @@ function Report() {
                                 {similarComplaints.slice(0, 3).map((complaint) => (
                                     <div
                                         key={complaint.id}
-                                        className="flex flex-col justify-between gap-3 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-center"
+                                        className="flex min-w-0 flex-col justify-between gap-3 rounded-xl bg-slate-50 p-3 sm:p-4 md:flex-row md:items-center"
                                     >
-                                        <div>
-                                            <p className="font-semibold text-slate-800">
+                                        <div className="min-w-0 flex-1">
+                                            <p className="break-all text-sm font-semibold text-slate-800">
                                                 {complaint.complaintId}
                                             </p>
 
-                                            <p className="mt-1 text-sm text-slate-600">
+                                            <p className="mt-1 break-words text-sm leading-6 text-slate-600">
                                                 {complaint.description}
                                             </p>
 
@@ -409,7 +561,7 @@ function Report() {
                                             onClick={() =>
                                                 handleSupportComplaint(complaint.id)
                                             }
-                                            className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400"
+                                            className="min-h-10 w-full shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:bg-slate-400 sm:w-auto"
                                         >
                                             {supportedIds.includes(complaint.id)
                                                 ? "Supported"
@@ -422,11 +574,21 @@ function Report() {
                     </div>
                 )}
 
-                {/* Error */}
+                {/* General error */}
                 {formError && (
-                    <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                        <AlertCircle size={18} className="mt-0.5 shrink-0" />
-                        <p>{formError}</p>
+                    <div
+                        role="alert"
+                        aria-live="assertive"
+                        className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:p-4"
+                    >
+                        <AlertCircle
+                            size={18}
+                            className="mt-0.5 shrink-0"
+                        />
+
+                        <p className="min-w-0 break-words">
+                            {formError}
+                        </p>
                     </div>
                 )}
 
@@ -434,13 +596,17 @@ function Report() {
                 <div className="border-t border-slate-100 pt-5">
                     <button
                         type="submit"
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:w-auto"
+                        disabled={isSubmitting}
+                        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                     >
                         <Send size={18} />
-                        Submit Complaint
+
+                        {isSubmitting
+                            ? "Submitting..."
+                            : "Submit Complaint"}
                     </button>
 
-                    <p className="mt-3 text-xs text-slate-400">
+                    <p className="mt-3 text-xs leading-5 text-slate-400">
                         Fields marked with * are required. This demonstration stores data in your browser only.
                     </p>
                 </div>

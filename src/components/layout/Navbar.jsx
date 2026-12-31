@@ -1,6 +1,6 @@
 
 import { useSelector } from "react-redux";
-import { Menu, Bell, ChevronDown, UserCircle } from "lucide-react";
+import { Menu, Bell, UserCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 
 function Navbar({ setIsOpen }) {
@@ -13,29 +13,40 @@ function Navbar({ setIsOpen }) {
     );
 
     return (
-        <header className="h-20 bg-white border-b border-gray-100 flex items-center justify-between px-5 sm:px-8 sticky top-0 z-30">
-            <div className="flex items-center gap-4">
+        <header className="sticky top-0 z-30 flex h-16 sm:h-20 items-center justify-between gap-3 border-b border-gray-100 bg-white px-3 sm:px-6 lg:px-8">
+
+            {/* Left section */}
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+
                 <button
+                    type="button"
                     onClick={() => setIsOpen(true)}
-                    className="lg:hidden p-2 rounded-lg hover:bg-gray-100 text-gray-600"
+                    className="shrink-0 rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 lg:hidden"
                     aria-label="Open navigation"
+                    aria-controls="citizen-sidebar"
                 >
                     <Menu size={23} />
                 </button>
 
-                <div>
-                    <p className="text-sm text-gray-400">Citizen Portal</p>
-                    <h2 className="text-lg font-bold text-[#0b1437]">
+                <div className="min-w-0">
+                    <p className="truncate text-xs sm:text-sm text-gray-400">
+                        Citizen Portal
+                    </p>
+
+                    <h2 className="truncate text-base sm:text-lg font-bold text-[#0b1437]">
                         Welcome back!
                     </h2>
                 </div>
             </div>
 
-            <div className="flex items-center gap-4 sm:gap-6">
+            {/* Right section */}
+            <div className="flex shrink-0 items-center gap-2 sm:gap-5">
+
+                {/* Notifications */}
                 <Link
                     to="/notifications"
-                    aria-label="Open notifications"
-                    className="relative rounded-xl p-2.5 text-slate-600 transition hover:bg-slate-100"
+                    aria-label={`Notifications, ${unreadCount} unread`}
+                    className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100"
                 >
                     <Bell size={21} />
 
@@ -46,19 +57,24 @@ function Navbar({ setIsOpen }) {
                     )}
                 </Link>
 
-                <div className="h-9 w-px bg-gray-200" />
+                <div className="hidden h-9 w-px bg-gray-200 sm:block" />
 
-                <div className="flex items-center gap-2">
-                    <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                {/* User profile */}
+                <div className="flex min-w-0 items-center gap-2">
+
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600 sm:h-10 sm:w-10">
                         <UserCircle size={25} />
                     </div>
-                    <div className="hidden sm:block">
-                        <p className="text-sm font-semibold text-gray-800">
+
+                    <div className="hidden min-w-0 sm:block">
+                        <p className="max-w-32 truncate text-sm font-semibold text-gray-800">
                             {user?.name || "Citizen"}
                         </p>
-                        <p className="text-xs text-gray-400">Citizen</p>
+
+                        <p className="text-xs text-gray-400">
+                            Citizen
+                        </p>
                     </div>
-                    <ChevronDown size={16} className="hidden sm:block text-gray-400" />
                 </div>
             </div>
         </header>
